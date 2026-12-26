@@ -42,3 +42,11 @@ class User(SQLModel, table=True):
     lat: float  # delivery location, used for the ETA
     lng: float
     budget: int = 500  # rupees per order
+    
+    
+
+class CartItem(SQLModel, table=True):
+    # Both together are the key: one row per dish, per user
+    user_id: str = Field(foreign_key="user.id", primary_key=True)
+    dish_id: str = Field(foreign_key="dish.id", primary_key=True)
+    quantity: int
