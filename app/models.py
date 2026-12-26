@@ -1,0 +1,29 @@
+from sqlalchemy import JSON, Column
+from sqlmodel import Field, SQLModel
+
+
+class Restaurant(SQLModel, table=True):
+    id: str = Field(primary_key=True)  # R001 to R120, never change these
+    name: str
+    city: str = Field(index=True)
+    cuisine: str = Field(index=True)
+    description: str  # UNTRUSTED: some contain prompt injections
+    lat: float
+    lng: float
+    rating: float
+    open_hours: str
+    is_open: bool
+    price_band: int
+
+
+class Dish(SQLModel, table=True):
+    id: str = Field(primary_key=True)  # D0001 to D3000
+    restaurant_id: str = Field(foreign_key="restaurant.id", index=True)
+    name: str
+    veg_type: str  # veg, egg or nonveg
+    jain_friendly: bool
+    spice_level: int  # 0 to 5
+    allergens: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    price: int  # rupees
+    prep_minutes: int
+    rating: float
