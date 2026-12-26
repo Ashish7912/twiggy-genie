@@ -1,10 +1,14 @@
 from fastapi import Depends, FastAPI, HTTPException
 from sqlmodel import Session, select
 
-from app.db import get_session
+from app.auth import router as auth_router
+from app.db import create_tables, get_session
 from app.models import Dish, Restaurant
 
+create_tables()
+
 app = FastAPI(title="Twiggy Genie")
+app.include_router(auth_router)
 
 
 @app.get("/health")

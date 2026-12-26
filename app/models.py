@@ -1,3 +1,4 @@
+from uuid import uuid4
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
 
@@ -27,3 +28,17 @@ class Dish(SQLModel, table=True):
     price: int  # rupees
     prep_minutes: int
     rating: float
+    
+    
+
+class User(SQLModel, table=True):
+    id: str = Field(default_factory=lambda: uuid4().hex, primary_key=True)
+    email: str = Field(unique=True, index=True)
+    password_hash: str | None = None  # test users have no password
+    diet: str  # veg, jain, eggetarian or nonveg
+    allergens: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    city: str
+    address: str
+    lat: float  # delivery location, used for the ETA
+    lng: float
+    budget: int = 500  # rupees per order

@@ -2,3 +2,8 @@ fastapi
 uvicorn[standard]
 sqlmodel
 python-dotenv
+
+pyjwt
+pwdlib[argon2]
+
+pydantic[email]
