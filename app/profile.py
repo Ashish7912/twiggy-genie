@@ -66,4 +66,4 @@ class Profile(BaseModel):
     allergens: Annotated[list[str], AfterValidator(clean_allergens)] = []
     city: Annotated[str, AfterValidator(clean_city)]
     address: str = Field(default="City centre", min_length=1, max_length=200)
-    budget: int = Field(default=500, gt=0, le=100_000)
+    budget: int = Field(default=2000, gt=0, le=100_000)

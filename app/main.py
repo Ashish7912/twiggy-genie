@@ -8,6 +8,7 @@ from app.db import create_tables, get_session
 from app.models import Dish, Restaurant
 from app.rules import RuleError
 from app.search import router as search_router
+from app.orders import router as orders_router
 
 create_tables()
 
@@ -15,6 +16,7 @@ app = FastAPI(title="Twiggy Genie")
 app.include_router(auth_router)
 app.include_router(search_router)
 app.include_router(cart_router)
+app.include_router(orders_router)
 
 
 @app.exception_handler(RuleError)

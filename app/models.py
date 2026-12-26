@@ -41,7 +41,7 @@ class User(SQLModel, table=True):
     address: str
     lat: float  # delivery location, used for the ETA
     lng: float
-    budget: int = 500  # rupees per order
+    budget: int = 2000  # rupees per order
     
     
 
@@ -50,3 +50,28 @@ class CartItem(SQLModel, table=True):
     user_id: str = Field(foreign_key="user.id", primary_key=True)
     dish_id: str = Field(foreign_key="dish.id", primary_key=True)
     quantity: int
+    
+    
+
+class Preview(SQLModel, table=True):
+    id: str = Field(primary_key=True)  # this is the confirmation id
+    user_id: str = Field(foreign_key="user.id", index=True)
+    cart: dict = Field(sa_column=Column(JSON))  # exactly what the user saw
+    address: str
+    expires_at: float  # seconds since 1970
+    used: bool = False
+
+
+class Order(SQLModel, table=True):
+    __tablename__ = "orders"
+
+    id: str = Field(primary_key=True)
+    user_id: str = Field(foreign_key="user.id", index=True)
+    restaurant_id: str = Field(foreign_key="restaurant.id")
+    restaurant_name: str
+    items: list[dict] = Field(sa_column=Column(JSON))
+    total: int
+    address: str
+    eta_minutes: int
+    placed_at: float
+    cancelled: bool = False
