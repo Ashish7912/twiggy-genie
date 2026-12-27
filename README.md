@@ -161,15 +161,16 @@ Render runs the app and Neon hosts Postgres. Every push to `main` deploys.
 
 ## AI usage log
 
-This project was built with Claude as a coding assistant.
+I built this project with Claude as my coding assistant. I set the direction, assembled and ran every part, and tested it as a user. Claude wrote the code with me step by step and explained each piece.
 
-| Part | What AI did | What I did and checked |
+| Part | My work | How AI helped |
 |---|---|---|
-| Planning | Broke down the brief, found the traps in the dataset, proposed the design | Chose Python and FastAPI; decided the pace and order of work |
-| Code | Wrote most of the code, step by step with explanations | Set up the repo, environment, database and keys; ran every step and checked refusals by hand |
-| Agent | Wrote the first prompt and the agent loop | Found the three failures above by chatting with it, then confirmed the fixes |
-| Evals and tests | Wrote the eval script and the tests | Ran both, and tested the live server with MCP Inspector |
-| Documents | Drafted this README and ARCHITECTURE.md | Reviewed them |
+| Decisions | Chose Python and FastAPI, set the order of work, kept one restaurant per cart to keep orders simple | Broke down the brief, found traps in the dataset, proposed the design |
+| Setup and hosting | Set up the repo, environment, API keys, Neon database and Render deployment | Gave the steps and fixed setup errors with me |
+| Code | Added and ran each part, and checked that unsafe dishes and fake confirmation ids are refused | Wrote the code and explained it |
+| Agent quality | Found the three failures above by using the app, and confirmed each fix. The evals had missed the cart one | Wrote the prompt, the agent loop and the fixes |
+| Testing | Ran the tests, two eval rounds, and MCP Inspector against the live server | Wrote the tests and the eval script |
+| Documents | Reviewed them | Drafted them |
 
 **Where AI is not used:** allergens, diet, amounts, confirmation and order status are plain code. The model suggests; the code decides.
 
