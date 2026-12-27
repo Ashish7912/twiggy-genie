@@ -1,6 +1,11 @@
 import pytest
 
-from app.genie import guard_place_order, is_yes
+from app.genie import (
+    ASK_BEFORE_CLEARING,
+    guard_place_order,
+    is_yes,
+    may_clear_cart,
+)
 
 REQUIRED_TOOLS = {
     "search_restaurants",
@@ -73,3 +78,17 @@ def test_genie_asks_twice_for_a_high_amount():
     pending = {"confirmation_id": "abc", "warning": "High", "warned": False, "shown": True}
     assert guard_place_order(pending, said_yes=True)[0] is None
     assert guard_place_order(pending, said_yes=True)[0]["confirm_high_amount"]
+
+
+def test_genie_asks_before_emptying_the_cart():
+    asked = [
+        {"role": "user", "content": "I want gulab jamun"},
+        {"role": "tool", "content": ASK_BEFORE_CLEARING},
+        {"role": "assistant", "content": "Replace your cart?"},
+    ]
+    assert not may_clear_cart("kuch sweets hai", [])
+    assert not may_clear_cart("yes", [])  # nobody asked about the cart
+    assert may_clear_cart("yes replace it", asked)
+    assert may_clear_cart("haan", asked)
+    assert not may_clear_cart("no, keep it", asked)
+    assert may_clear_cart("empty my cart", [])

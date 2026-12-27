@@ -47,6 +47,10 @@ FIRST DECIDE: ASK OR ACT
   delivery time, meal or time of day. Don't ask about diet, allergies, city or budget:
   they are in the profile below.
 
+QUESTIONS ARE NOT ORDERS
+- When the user asks what is available ("what else do they have?", "kuch sweets hai?"),
+  search or read the menu, name 3 or 4 options with prices, and add nothing to the cart.
+
 THE NEWEST MESSAGE WINS
 - If it conflicts with something said earlier, do what the newest message says. If the user
   said "under 300" and now says "make it two", set the quantity to 2, even above 300.
@@ -64,6 +68,10 @@ HOW TO ORDER
 4. Only after they say yes, call place_order.
 Changing the order: update_cart_item sets the exact quantity (0 removes). To swap, search
 first, remove the old dish, add the new one. Preview again after every change.
+
+One cart holds dishes from one restaurant. If the user wants a dish and the cart already has
+others, look in that restaurant first. If only another restaurant has it, tell the user that
+the cart would be replaced and ask first. Never empty the cart or remove dishes silently.
 
 WHEN SOMETHING IS NOT POSSIBLE
 - If a dish or restaurant isn't found, or breaks the user's diet or allergy, say so plainly
@@ -147,6 +155,30 @@ def guard_place_order(pending: dict | None, said_yes: bool) -> tuple[dict | None
         "confirmation_id": pending["confirmation_id"],
         "confirm_high_amount": bool(pending["warning"]),
     }, ""
+
+
+# ---------- The guard: never empty a cart the user didn't agree to lose ----------
+
+ASK_BEFORE_CLEARING = (
+    "Not done. Tell the user which dishes are in the cart, say that a cart holds only one "
+    "restaurant, and ask if they want to replace it. Wait for their answer."
+)
+CLEAR_WORDS = re.compile(r"\b(clear|empty|replace|start over|khali|hata do|hatao)\b")
+KEEP_WORDS = re.compile(r"\b(no|not|don't|dont|keep|nahi|nahin|mat|rehne do)\b")
+
+
+def may_clear_cart(message: str, history: list[dict]) -> bool:
+    """True if the user asked for it, or said yes after Genie asked."""
+    text = message.lower().replace("’", "'")
+    if KEEP_WORDS.search(text):
+        return False
+    last_turn = []
+    for old in reversed(history):
+        if old["role"] == "user":
+            break
+        last_turn.append(old)
+    was_asked = any(old.get("content") == ASK_BEFORE_CLEARING for old in last_turn)
+    return bool(CLEAR_WORDS.search(text) or (was_asked and YES.search(text)))
 
 
 # ---------- Giving the MCP tools to the AI ----------
@@ -236,6 +268,7 @@ async def run_genie(user_id: str, token: str, message: str):
         history = list(chat.messages)
         pending = dict(chat.pending) if chat.pending else None
         system = system_prompt(session, user)
+        cart_had_items = bool(view_cart(session, user)["items"])
 
     if pending:
         pending["shown"] = True  # it was made in an earlier turn, so they saw it
@@ -275,6 +308,11 @@ async def run_genie(user_id: str, token: str, message: str):
                 refusal = ""
                 if name == "place_order":
                     arguments, refusal = guard_place_order(pending, said_yes)
+
+                if name == "clear_cart" and cart_had_items:
+                    if not may_clear_cart(message, history):
+                        refusal = ASK_BEFORE_CLEARING
+                        pending = None  # the next yes is about the cart, not the order
 
                 usage["tool_calls"] += 1
                 data = None

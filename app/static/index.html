@@ -292,7 +292,7 @@ function showTool(event) {
 
 async function followOrder(id) {
   const response = await api(`/api/orders/${id}/live`);
-  await readEvents(response, order => add("status", `${id}: ${STATUS[order.status]}`));
+  await readEvents(response, order => add("status", `Your order from ${order.restaurant_name} (${id}): ${STATUS[order.status]}`));
 }
 
 async function ask(message) {
