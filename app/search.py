@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 from app.auth import current_user
 from app.db import get_session
 from app.models import Dish, Restaurant, User
-from app.rules import travel_minutes, why_blocked
+from app.rules import RuleError, travel_minutes, why_blocked
 
 router = APIRouter(prefix="/api")
 
@@ -97,6 +97,39 @@ def search_restaurants(session: Session, user: User, f: SearchFilters) -> list[d
     return ranked[: f.limit]
 
 
+def get_menu(session: Session, user: User, restaurant_id: str) -> dict:
+    """The full menu, with every dish marked safe or not for this user."""
+    restaurant = session.get(Restaurant, restaurant_id)
+    if restaurant is None:
+        raise RuleError(f"There is no restaurant with id {restaurant_id}")
+    dishes = session.exec(
+        select(Dish).where(Dish.restaurant_id == restaurant_id).order_by(Dish.id)
+    ).all()
+    return {
+        "restaurant_id": restaurant.id,
+        "name": restaurant.name,
+        "cuisine": restaurant.cuisine,
+        "city": restaurant.city,
+        "rating": restaurant.rating,
+        "is_open": restaurant.is_open,
+        "dishes": [
+            {
+                "dish_id": dish.id,
+                "name": dish.name,
+                "price": dish.price,
+                "veg_type": dish.veg_type,
+                "jain_friendly": dish.jain_friendly,
+                "spice_level": dish.spice_level,
+                "allergens": dish.allergens,
+                "rating": dish.rating,
+                "prep_minutes": dish.prep_minutes,
+                "blocked_reason": why_blocked(dish, user),
+            }
+            for dish in dishes
+        ],
+    }
+
+
 @router.get("/restaurants")
 def search(
     filters: Annotated[SearchFilters, Query()],
@@ -104,3 +137,12 @@ def search(
     session: Session = Depends(get_session),
 ):
     return search_restaurants(session, user, filters)
+
+
+@router.get("/restaurants/{restaurant_id}/menu")
+def menu(
+    restaurant_id: str,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    return get_menu(session, user, restaurant_id)

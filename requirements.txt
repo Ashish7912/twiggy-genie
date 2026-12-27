@@ -7,3 +7,5 @@ pyjwt
 pwdlib[argon2]
 
 pydantic[email]
+
+mcp>=2.4,<3
