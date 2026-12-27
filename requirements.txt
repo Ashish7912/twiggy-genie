@@ -9,3 +9,7 @@ pwdlib[argon2]
 pydantic[email]
 
 mcp>=2.4,<3
+
+openai>=2,<4
+
+psycopg[binary]

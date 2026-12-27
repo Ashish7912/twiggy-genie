@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+  :root { --ink:#1d2b26; --muted:#5d6b65; --line:#dbe2dc; --page:#f3f6f1; --card:#fff;
+          --brand:#0f6b4f; --brand-soft:#e0f0e8; --warn:#a33b1f; --warn-soft:#fbeae4; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--page); }
+  button, input, select { font:inherit; color:inherit; }
+  button { cursor:pointer; border:1px solid var(--line); background:var(--card); border-radius:8px; padding:8px 14px; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.main { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; }
+  :focus-visible { outline:3px solid #74b89d; outline-offset:1px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:17px; margin:0 0 10px; }
+
+  /* Sign in */
+  #auth { max-width:440px; margin:6vh auto; padding:28px; background:var(--card); border:1px solid var(--line); border-radius:14px; }
+  #auth p { color:var(--muted); margin:4px 0 18px; }
+  form label { display:block; margin-bottom:12px; font-size:14px; font-weight:600; }
+  form input:not([type=checkbox]), form select { display:block; width:100%; margin-top:4px; padding:9px 11px; border:1px solid #b9c5bd; border-radius:8px; background:#fff; font-weight:400; }
+  fieldset { border:0; padding:0; margin:0 0 14px; } legend { font-size:14px; font-weight:600; padding:0; }
+  #allergens label { display:inline-flex; gap:5px; margin:6px 12px 0 0; font-weight:400; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .error { color:var(--warn); font-size:14px; min-height:21px; }
+
+  /* App */
+  #app { height:100dvh; display:grid; grid-template-rows:auto 1fr; }
+  header { display:flex; gap:12px; align-items:center; padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); }
+  #who { color:var(--muted); font-size:14px; flex:1; min-width:0; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 340px; min-height:0; }
+  #chat { display:grid; grid-template-rows:1fr auto; min-height:0; }
+  #log { overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:min(620px,88%); padding:10px 14px; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .me { align-self:flex-end; background:var(--brand); color:#fff; }
+  .genie { align-self:flex-start; background:var(--card); border:1px solid var(--line); }
+  .status { align-self:flex-start; background:var(--brand-soft); font-size:15px; }
+  .bad { align-self:flex-start; background:var(--warn-soft); color:var(--warn); }
+  .tool { align-self:flex-start; max-width:min(620px,88%); font-size:14px; color:var(--muted); }
+  .tool summary { cursor:pointer; } .tool.no summary { color:var(--warn); }
+  .tool pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:200px; overflow:auto; background:#e9eee9; color:var(--ink); padding:10px; border-radius:8px; font-size:12px; }
+  #ideas { display:flex; gap:8px; flex-wrap:wrap; } #ideas button { font-size:14px; text-align:left; }
+  #send { display:flex; gap:8px; padding:12px 20px; background:var(--card); border-top:1px solid var(--line); }
+  #send input { flex:1; min-width:0; padding:10px 12px; border:1px solid #b9c5bd; border-radius:8px; }
+  #mic.on { background:var(--warn-soft); color:var(--warn); }
+  aside { padding:20px; border-left:1px solid var(--line); background:var(--card); overflow-y:auto; }
+  .line { display:grid; grid-template-columns:1fr auto; gap:2px 10px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .line .qty { display:flex; align-items:center; gap:8px; } .qty button { padding:0; width:28px; height:28px; }
+  .total { display:flex; justify-content:space-between; font-weight:700; padding-top:12px; }
+  .soft { color:var(--muted); font-size:14px; } .warn { color:var(--warn); font-size:14px; }
+  @media (max-width:760px) {
+    main { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); }
+    aside { order:-1; border:0; border-bottom:1px solid var(--line); padding:12px 18px; max-height:32vh; }
+    header { flex-wrap:wrap; } #who { order:3; flex-basis:100%; }
+  }
+</style>
+</head>
+<body>
+
+<section id="auth">
+  <h1>Twiggy Genie</h1>
+  <p id="intro">Tell Genie what you feel like eating. It finds it, checks it and orders it.</p>
+  <form id="form">
+    <label id="emailBox">Email <input name="email" type="email" autocomplete="email" required></label>
+    <label id="passwordBox">Password <input name="password" type="password" minlength="8" autocomplete="current-password" required></label>
+    <div id="profileBox" hidden>
+      <label>Diet <select name="diet">
+        <option value="veg">Vegetarian</option><option value="jain">Jain</option>
+        <option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option>
+      </select></label>
+      <fieldset><legend>Allergies</legend><div id="allergens"></div></fieldset>
+      <label>City <select name="city" id="city"></select></label>
+      <label>Delivery address <input name="address" maxlength="200" value="City centre" required></label>
+      <label>Budget per order (₹) <input name="budget" type="number" min="1" max="100000" value="500" required></label>
+    </div>
+    <div class="error" id="formError" role="alert"></div>
+    <div class="row">
+      <button class="main" id="submit">Log in</button>
+      <button type="button" id="switch">Create an account</button>
+      <button type="button" id="demo">Try a demo user</button>
+      <button type="button" id="back" hidden>Cancel</button>
+    </div>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <header>
+    <h1>Twiggy Genie</h1><div id="who"></div>
+    <button id="edit">Edit profile</button><button id="fresh">New chat</button><button id="logout">Log out</button>
+  </header>
+  <main>
+    <div id="chat">
+      <div id="log" aria-live="polite"></div>
+      <form id="send">
+        <button type="button" id="mic" aria-label="Speak your order">🎤</button>
+        <input id="text" maxlength="1000" placeholder="Type your order, or press the mic" autocomplete="off" aria-label="Message">
+        <button class="main" id="go">Send</button>
+      </form>
+    </div>
+    <aside><h2>Your cart</h2><div id="cart"></div></aside>
+  </main>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const ALLERGENS = ["peanut","tree_nut","dairy","gluten","soy","egg","shellfish"];
+const CITIES = ["Bengaluru","Mumbai","Delhi","Hyderabad","Chennai","Pune"];
+const IDEAS = ["Something spicy under ₹300 in 30 minutes", "Kuch halka khana hai, under 350", "Suggest something for right now"];
+const TOOL_NAMES = {
+  search_restaurants:"Searched restaurants", get_menu:"Read a menu", add_to_cart:"Added to cart",
+  update_cart_item:"Changed the cart", view_cart:"Checked the cart", clear_cart:"Emptied the cart",
+  preview_order:"Prepared a preview", place_order:"Placed the order",
+  track_order:"Tracked the order", cancel_order:"Cancelled the order" };
+const STATUS = { PLACED:"Order placed", ACCEPTED:"The restaurant accepted your order", PREPARING:"Your food is being prepared",
+  OUT_FOR_DELIVERY:"Your order is out for delivery", DELIVERED:"Delivered. Enjoy your meal!", CANCELLED:"Order cancelled" };
+
+let token = null, mode = "login", spoken = false;
+try { token = localStorage.getItem("twiggy_token"); } catch {}
+
+// Text is always added with textContent, so data can never run as code
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// ---------- Talking to the API ----------
+async function api(path, method = "GET", body) {
+  const response = await fetch(path, {
+    method,
+    headers: { "Content-Type":"application/json", ...(token && { Authorization:"Bearer " + token }) },
+    body: body && JSON.stringify(body),
+  });
+  if (response.ok) return response;
+  const problem = await response.json().catch(() => ({}));
+  const detail = problem.detail;
+  const error = new Error(Array.isArray(detail) ? detail.map(d => d.msg).join(". ") : detail || "Something went wrong");
+  error.status = response.status;
+  throw error;
+}
+
+// Read events one by one while the server is still sending them
+async function readEvents(response, handle) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop();
+    for (const part of parts) if (part.startsWith("data: ")) handle(JSON.parse(part.slice(6)));
+  }
+}
+
+// ---------- Sign in, sign up and profile ----------
+for (const name of ALLERGENS) {
+  const label = el("label"), box = el("input");
+  box.type = "checkbox"; box.value = name;
+  label.append(box, name.replace("_", " "));
+  $("allergens").append(label);
+}
+for (const name of CITIES) $("city").append(el("option", "", name));
+
+function setMode(next) {
+  mode = next;
+  const needsLogin = mode !== "edit";
+  $("emailBox").hidden = $("passwordBox").hidden = !needsLogin;
+  for (const name of ["email", "password"]) $("form").elements[name].disabled = !needsLogin;
+  $("profileBox").hidden = mode === "login";
+  $("submit").textContent = { login:"Log in", signup:"Create account", edit:"Save profile" }[mode];
+  $("switch").textContent = mode === "login" ? "Create an account" : "I have an account";
+  $("switch").hidden = $("demo").hidden = !needsLogin;
+  $("back").hidden = needsLogin;
+  $("formError").textContent = "";
+}
+
+function readProfile() {
+  const f = $("form").elements;
+  return {
+    diet: f.diet.value, city: f.city.value, address: f.address.value, budget: Number(f.budget.value),
+    allergens: [...$("allergens").querySelectorAll("input:checked")].map(box => box.value),
+  };
+}
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  const f = $("form").elements, login = { email:f.email.value, password:f.password.value };
+  try {
+    if (mode === "edit") await api("/api/me", "PUT", readProfile());
+    else {
+      const path = mode === "login" ? "/api/auth/login" : "/api/auth/signup";
+      const body = mode === "login" ? login : { ...login, ...readProfile() };
+      setToken((await (await api(path, "POST", body)).json()).token);
+    }
+    await openApp();
+  } catch (error) { $("formError").textContent = error.message; }
+};
+$("switch").onclick = () => setMode(mode === "login" ? "signup" : "login");
+$("back").onclick = () => { $("auth").hidden = true; $("app").hidden = false; };
+$("demo").onclick = async () => {
+  const demo = { diet:"veg", allergens:["peanut"], city:"Bengaluru", budget:500 };
+  try {
+    setToken((await (await api("/api/eval/token", "POST", demo)).json()).token);
+    await openApp();
+  } catch (error) { $("formError").textContent = error.message; }
+};
+$("edit").onclick = async () => {
+  const profile = await (await api("/api/me")).json(), f = $("form").elements;
+  for (const key of ["diet", "city", "address", "budget"]) f[key].value = profile[key];
+  for (const box of $("allergens").querySelectorAll("input")) box.checked = profile.allergens.includes(box.value);
+  setMode("edit");
+  $("auth").hidden = false; $("app").hidden = true;
+};
+$("logout").onclick = () => { setToken(null); setMode("login"); $("auth").hidden = false; $("app").hidden = true; };
+
+function setToken(value) {
+  token = value;
+  try { value ? localStorage.setItem("twiggy_token", value) : localStorage.removeItem("twiggy_token"); } catch {}
+}
+
+async function openApp() {
+  const me = await (await api("/api/me")).json();
+  const allergies = me.allergens.length ? "no " + me.allergens.join(", ").replaceAll("_", " ") : "no allergies";
+  $("who").textContent = `${me.diet}, ${allergies}, ${me.city}, budget ₹${me.budget}`;
+  $("auth").hidden = true; $("app").hidden = false;
+  await startChat();
+  showCart(await (await api("/api/cart")).json());
+}
+
+// ---------- Cart panel ----------
+function showCart(cart) {
+  const box = $("cart");
+  box.replaceChildren();
+  if (!cart.items.length) return box.append(el("p", "soft", "Nothing here yet. Ask Genie for something to eat."));
+  box.append(el("div", "soft", `${cart.restaurant_name}, about ${cart.eta_minutes} min`));
+  for (const item of cart.items) {
+    const line = el("div", "line"), qty = el("div", "qty");
+    const change = (sign, amount) => {
+      const button = el("button", "", sign);
+      button.setAttribute("aria-label", `${sign === "+" ? "One more" : "One less"} ${item.name}`);
+      button.onclick = async () => {
+        try { showCart(await (await api("/api/cart/items", "PUT", { dish_id:item.dish_id, quantity:item.quantity + amount })).json()); }
+        catch (error) { add("bad", error.message); }
+      };
+      return button;
+    };
+    qty.append(change("−", -1), el("span", "", item.quantity), change("+", 1));
+    line.append(el("span", "", item.name), el("span", "", "₹" + item.line_total), qty);
+    box.append(line);
+  }
+  const total = el("div", "total");
+  total.append(el("span", "", "Total"), el("span", "", "₹" + cart.total));
+  box.append(total);
+  if (cart.over_budget) box.append(el("div", "warn", `Above your budget of ₹${cart.budget}`));
+}
+
+// ---------- Chat ----------
+function add(cls, text) {
+  const node = el("div", "msg " + cls, text);
+  $("log").append(node);
+  node.scrollIntoView({ block:"end" });
+  return node;
+}
+
+async function startChat() {
+  await api("/api/chat", "DELETE");
+  $("log").replaceChildren();
+  add("genie", "Hi! What would you like to eat? You can write in English or Hinglish.");
+  const ideas = el("div"); ideas.id = "ideas";
+  for (const idea of IDEAS) {
+    const button = el("button", "", idea);
+    button.onclick = () => ask(idea);
+    ideas.append(button);
+  }
+  $("log").append(ideas);
+}
+$("fresh").onclick = startChat;
+
+function showTool(event) {
+  const box = el("details", event.ok ? "tool" : "tool no");
+  const label = event.ok ? TOOL_NAMES[event.name] || event.name : `${event.name} was refused`;
+  const inputs = Object.entries(event.arguments).filter(([key]) => key !== "confirmation_id").map(([k, v]) => `${k}: ${v}`).join(", ");
+  box.append(el("summary", "", inputs ? `${label} (${inputs})` : label), el("pre", "", event.output));
+  $("log").append(box);
+  box.scrollIntoView({ block:"end" });
+}
+
+async function followOrder(id) {
+  const response = await api(`/api/orders/${id}/live`);
+  await readEvents(response, order => add("status", `${id}: ${STATUS[order.status]}`));
+}
+
+async function ask(message) {
+  if (!message.trim() || $("go").disabled) return;
+  $("ideas")?.remove();
+  add("me", message);
+  $("text").value = ""; $("go").disabled = true;
+  let bubble = null, answer = "";
+  const waiting = add("genie", "Thinking…");
+  try {
+    const response = await api("/api/chat", "POST", { message });
+    await readEvents(response, event => {
+      waiting.remove();
+      if (event.type === "text") {
+        bubble ??= add("genie", "");
+        bubble.textContent += event.text; answer += event.text;
+        bubble.scrollIntoView({ block:"end" });
+      }
+      if (event.type === "tool") { bubble = null; showTool(event); }
+      if (event.type === "cart") showCart(event.cart);
+      if (event.type === "order") {
+        api("/api/cart").then(r => r.json()).then(showCart);
+        followOrder(event.order.order_id).catch(() => {});
+      }
+      if (event.type === "error") add("bad", event.text);
+    });
+  } catch (error) {
+    if (error.status === 401) $("logout").click(); else add("bad", error.message);
+  }
+  waiting.remove();
+  $("go").disabled = false; $("text").focus();
+  if (spoken && answer && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(answer));
+  spoken = false;
+}
+$("send").onsubmit = event => { event.preventDefault(); ask($("text").value); };
+
+// ---------- Voice: speak the order, hear the answer ----------
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+$("mic").hidden = !Speech;
+$("mic").onclick = () => {
+  const ear = new Speech();
+  ear.lang = "en-IN";
+  ear.onstart = () => $("mic").classList.add("on");
+  ear.onend = () => $("mic").classList.remove("on");
+  ear.onerror = event => add("bad", event.error === "not-allowed" ? "Allow the microphone in your browser to speak." : "I couldn't hear that. Please try again.");
+  ear.onresult = event => { spoken = true; ask(event.results[0][0].transcript); };
+  ear.start();
+};
+
+setMode("login");
+if (token) openApp().catch(() => { setToken(null); setMode("login"); });
+</script>
+</body>
+</html>

@@ -1,14 +1,17 @@
+import asyncio
+import json
 import secrets
 import time
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import delete, update
 from sqlmodel import Session, select
 
 from app.auth import current_user
 from app.cart import cart_rows, view_cart
-from app.db import get_session
+from app.db import engine, get_session
 from app.models import CartItem, Order, Preview, User
 from app.rules import RuleError, check_dish
 
@@ -214,4 +217,29 @@ def cancel(
     session: Session = Depends(get_session),
 ):
     return cancel_order(session, user, order_id)
-   
+
+
+async def status_updates(order_id: str):
+    """Send the order each time its status changes, until it is finished."""
+    last = None
+    while last not in ("DELIVERED", "CANCELLED"):
+        with Session(engine) as session:
+            order = describe(session.get(Order, order_id))
+        if order["status"] != last:
+            last = order["status"]
+            yield f"data: {json.dumps(order)}\n\n"
+        await asyncio.sleep(2)
+
+
+@router.get("/{order_id}/live")
+def live(
+    order_id: str,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    find_order(session, user, order_id)  # stops here if it isn't this user's order
+    return StreamingResponse(
+        status_updates(order_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
